@@ -1,4 +1,51 @@
 import { pool } from '../configs/db.js';
+import { nyifeEventPredicate } from './nyifeEventSql.js';
+
+const nyifeLeadFields = [
+  'name', 'email', 'phone', 'company', 'plan', 'demo_date', 'demo_time',
+  'page_name', 'form_name', 'source', 'utm_source', 'utm_medium',
+  'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'website',
+  'whatsapp_need', 'monthly_customers', 'biggest_challenge',
+  'demo_date_end', 'demo_timezone', 'cta',
+];
+
+// The homepage popup collects no email and sends only an event. Include that
+// existing record as a lead on read without inventing contact data or copying
+// it into a second table. The event stays visible in Nyife Events as well.
+const nyifeLeadsSource = `
+  WITH nyife_leads AS (
+    SELECT
+      id::text AS id,
+      ${nyifeLeadFields.join(', ')},
+      created_at,
+      id AS sort_id,
+      0 AS record_kind
+    FROM leads
+    WHERE lead_type = 'nyife'
+
+    UNION ALL
+
+    SELECT
+      'event-' || events.id::text AS id,
+      ${nyifeLeadFields.map((field) => {
+        if (field === 'page_name') return 'events.page_name';
+        if (['form_name', 'source', 'cta'].includes(field) || /^(utm_|fbclid$|gclid$)/.test(field)) {
+          return `NULLIF(BTRIM(events.metadata ->> '${field}'), '')`;
+        }
+        return `NULLIF(BTRIM(events.metadata #>> '{fields,${field}}'), '')`;
+      }).join(',\n      ')},
+      events.event_time AS created_at,
+      events.id AS sort_id,
+      1 AS record_kind
+    FROM events
+    WHERE ${nyifeEventPredicate}
+      AND events.event_info = 'form_submit'
+      AND jsonb_typeof(events.metadata #> '{fields,name}') = 'string'
+      AND LENGTH(BTRIM(events.metadata #>> '{fields,name}')) > 0
+      AND jsonb_typeof(events.metadata #> '{fields,phone}') = 'string'
+      AND LENGTH(BTRIM(events.metadata #>> '{fields,phone}')) >= 5
+  )
+`;
 
 export async function insertLead(leadType, payload) {
   const pageParameters = payload.page_parameters ?? {};
@@ -217,36 +264,13 @@ export async function findNyifeLeads({
   const [result, countResult] = await Promise.all([
     pool.query(
       `
+        ${nyifeLeadsSource}
         SELECT
-          id::text AS id,
-          name,
-          email,
-          phone,
-          company,
-          plan,
-          demo_date,
-          demo_time,
-          page_name,
-          form_name,
-          source,
-          utm_source,
-          utm_medium,
-          utm_campaign,
-          utm_term,
-          utm_content,
-          fbclid,
-          gclid,
-          website,
-          whatsapp_need,
-          monthly_customers,
-          biggest_challenge,
-          demo_date_end,
-          demo_timezone,
-          cta,
+          id,
+          ${nyifeLeadFields.join(', ')},
           created_at
-        FROM leads
-        WHERE lead_type = 'nyife'
-        ORDER BY created_at DESC, id DESC
+        FROM nyife_leads
+        ORDER BY created_at DESC, sort_id DESC, record_kind ASC
         LIMIT $1
         OFFSET $2
       `,
@@ -256,9 +280,9 @@ export async function findNyifeLeads({
       ]
     ),
     pool.query(`
+      ${nyifeLeadsSource}
       SELECT COUNT(*)::text AS total
-      FROM leads
-      WHERE lead_type = 'nyife'
+      FROM nyife_leads
     `),
   ]);
 

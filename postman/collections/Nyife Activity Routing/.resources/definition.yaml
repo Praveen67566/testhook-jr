@@ -1,0 +1,12 @@
+$kind: collection
+name: Nyife Activity Routing
+description: Regression checks against the real app and a disposable database. Run with npm run test:nyife:db, which supplies historical fixtures. POST creates a synthetic popup event.
+variables:
+  baseUrl: 'http://127.0.0.1:7146'
+  adminUsername: 'test-admin'
+  adminPassword: 'test-admin-password'
+auth:
+  type: basic
+  credentials:
+    username: '{{adminUsername}}'
+    password: '{{adminPassword}}'

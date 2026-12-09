@@ -8,6 +8,7 @@ import { requireJsonContentType } from '../middlewares/json-only.js';
 import {
   createWhatsappEvent,
   getWhatsappEvents,
+  getNyifeEvents,
 } from '../controllers/eventController.js';
 import {
   createCallEvent,
@@ -70,6 +71,12 @@ router.get(
   '/whatsapp',
   adminBasicAuth,
   getWhatsappEvents
+);
+
+router.get(
+  '/nyife/events',
+  adminBasicAuth,
+  getNyifeEvents
 );
 
 /*

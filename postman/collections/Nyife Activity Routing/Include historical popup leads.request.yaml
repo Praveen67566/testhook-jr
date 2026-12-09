@@ -1,0 +1,32 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/leads?format=json&limit=100'
+method: GET
+order: 5000
+queryParams:
+  format: 'json'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const body = pm.response.json();
+      const expected = fixtures.filter(item => item.lead);
+      pm.test('Leads include only complete Nyife form contacts plus existing leads', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.total).to.eql(3 + expected.length);
+        pm.expect(body.count).to.eql(body.total);
+        pm.expect(body.leads.filter(item => item.id.startsWith('event-')).map(item => item.id))
+          .to.eql(expected.map(item => 'event-' + item.id).reverse());
+      });
+      for (const fixture of expected) {
+        pm.test('Historical popup ' + fixture.id + ' preserves contact and attribution without inventing email', () => {
+          const lead = body.leads.find(item => item.id === 'event-' + fixture.id);
+          pm.expect(lead.name).to.eql(fixture.metadata.fields.name);
+          pm.expect(lead.phone).to.eql(fixture.metadata.fields.phone);
+          pm.expect(lead.email).to.eql(null);
+          pm.expect(lead.created_at).to.eql('2026-01-01T00:00:00.000Z');
+          for (const key of ['form_name', 'source', 'cta', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid']) {
+            pm.expect(lead[key], key).to.eql(fixture.metadata[key] || null);
+          }
+        });
+      }

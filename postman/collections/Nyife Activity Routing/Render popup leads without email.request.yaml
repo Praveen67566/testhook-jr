@@ -1,0 +1,20 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/leads?format=html&limit=100'
+method: GET
+order: 11000
+queryParams:
+  format: 'html'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Popup contacts render safely with an honest missing-email label', () => {
+        pm.response.to.have.status(200);
+        const html = pm.response.text();
+        pm.expect(html).to.include('New Popup Customer');
+        pm.expect(html).to.include('+15550123453');
+        pm.expect(html).to.include('Email not provided');
+        pm.expect(html).not.to.include('href="mailto:"');
+        pm.expect(html).to.include('&lt;script&gt;popup()&lt;/script&gt;');
+        pm.expect(html).not.to.include('<script>popup()</script>');
+      });

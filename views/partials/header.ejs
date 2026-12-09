@@ -50,11 +50,11 @@
                 href="/nyife/leads"
                 <% if (activePage === 'nyife-leads') { %>aria-current="page"<% } %>
               >Leads</a>
-              <span
-                class="primary-nav__link primary-nav__link--disabled"
-                aria-disabled="true"
-                title="Nyife event tracking will be added in a future release"
-              >Events <small>Soon</small></span>
+              <a
+                class="primary-nav__link<%= activePage === 'nyife-events' ? ' is-active' : '' %>"
+                href="/nyife/events"
+                <% if (activePage === 'nyife-events') { %>aria-current="page"<% } %>
+              >Events</a>
             </div>
           </div>
         </nav>

@@ -25,8 +25,9 @@ Use the actual configured `HOST` and `PORT` locally. Routes are mounted directly
 | POST | `/call` | None | Record a phone-link click |
 | GET | `/leads` | HTTP Basic Auth | List corporate, technical, and global leads |
 | GET | `/nyife/leads` | HTTP Basic Auth | List Nyife leads |
-| GET | `/whatsapp` | HTTP Basic Auth | List events whose `event_info` is not `call_click` |
-| GET | `/call` | HTTP Basic Auth | List events whose `event_info` is `call_click` |
+| GET | `/whatsapp` | HTTP Basic Auth | List JR events whose `event_info` is not `call_click` |
+| GET | `/nyife/events` | HTTP Basic Auth | List Nyife activity, including form submissions and clicks |
+| GET | `/call` | HTTP Basic Auth | List JR events whose `event_info` is `call_click` |
 
 Explicit CORS preflight routes: `OPTIONS /corporate`, `OPTIONS /technical`, `OPTIONS /global`, `OPTIONS /lead`, `OPTIONS /whatsapp`, and `OPTIONS /call`. Allowed preflights return `204` with no response body.
 
@@ -220,7 +221,7 @@ Success: `201 Created`.
 }
 ```
 
-The schema accepts any nonempty `event_info` up to its length limit. Use `whatsapp_click` consistently for WhatsApp tracking: submitting `call_click` here causes that event to appear in `GET /call`, because reads classify events by `event_info`, not by the POST path.
+The schema accepts any nonempty `event_info` up to its length limit. Use `whatsapp_click` consistently for WhatsApp tracking: submitting `call_click` here causes a JR event to appear in `GET /call`. Nyife events appear in `GET /nyife/events`. Reads classify events by their source and `event_info`, not by the POST path.
 
 ## Call events
 
@@ -305,7 +306,7 @@ curl --user 'your-admin-username' \
   'https://testhook.jrcompliance.com/leads?page=1&limit=20&format=json'
 ```
 
-Replace `/leads` with `/nyife/leads`, `/whatsapp`, or `/call` to read the other collections.
+Replace `/leads` with `/nyife/leads`, `/nyife/events`, `/whatsapp`, or `/call` to read the other collections.
 
 ### Pagination shared by all admin lists
 
@@ -358,7 +359,7 @@ Success: `200 OK`.
 
 ### GET /nyife/leads
 
-Lists only Nyife leads. The response uses the same `success`, `page`, `limit`, `count`, `total`, and `leads` envelope as `/leads`, with this row shape:
+Lists Nyife leads plus Nyife `form_submit` events with a nonblank string name and a string phone of at least five characters in `metadata.fields`. Event submissions are projected into the same lead shape on read, so existing popup submissions appear without a migration or another POST. Their IDs use `event-<event id>` to distinguish them from lead IDs, `created_at` is the event time, and missing email/optional fields are `null`. Only form submissions appear as leads; other activity remains in Nyife Events. The response uses the same `success`, `page`, `limit`, `count`, `total`, and `leads` envelope as `/leads`, with this row shape:
 
 ```json
 {
@@ -393,9 +394,11 @@ Lists only Nyife leads. The response uses the same `success`, `page`, `limit`, `
 
 Success: `200 OK`. Optional lead fields can be `null`. The Nyife list does not return `lead_type`, `message`, `responsible`, or `stage`.
 
-### GET /whatsapp and GET /call
+### GET /whatsapp, GET /call and GET /nyife/events
 
-Both return `200 OK` with the same envelope and event row fields. `/whatsapp` selects `event_info != "call_click"`; `/call` selects `event_info == "call_click"`.
+All return `200 OK` with the same envelope and event row fields. `/whatsapp` selects JR `event_info != "call_click"`; `/call` selects JR `event_info == "call_click"`. `/nyife/events` selects all Nyife activity. Each route supports the usual authenticated HTML/JSON responses and pagination.
+
+Nyife activity is identified by a `nyife.chat` host (including subdomains) in the first available source: captured request origin, page URL, metadata origin, captured request referrer, or metadata referrer. A form name or event text beginning with the word `Nyife` also identifies legacy/local popup events. Similar-looking domains such as `nyife.chat.example.com` do not match. This classification is applied on read to both existing and future records; POST `/whatsapp` and POST `/call` retain their payloads and response contracts. No migration or frontend change is required.
 
 Example `/whatsapp` response:
 
@@ -572,14 +575,17 @@ The receiver contract lives in `postman/specs/nyife-lead.openapi.json`. Its gene
 ```sh
 npm test
 postman collection lint 'postman/collections/Nyife Lead Receiver'
+postman collection lint 'postman/collections/Nyife Activity Routing'
 postman spec lint postman/specs/nyife-lead.openapi.json --issueType=syntax --no-report-events
 npm run test:nyife:db
 ```
 
-`npm test` uses an isolated database stub for HTTP/admin behavior and checks request validation. `test:nyife:db` requires PostgreSQL tools (`initdb`, `pg_ctl`) and Postman CLI on PATH. It starts a temporary PostgreSQL cluster and the real Express app on temporary local ports, applies all migrations, reruns migration 005, verifies existing records are preserved, runs five saved requests with 30 assertions, and removes the cluster. It uses the real `jr_leads_writer` role to verify inserts and authenticated reads. It never uses `.env` database connection values or writes live leads.
+`npm test` uses an isolated database stub for HTTP/admin behavior and checks request validation. `test:nyife:db` requires PostgreSQL tools (`initdb`, `pg_ctl`) and Postman CLI on PATH. It starts a temporary PostgreSQL cluster and the real Express app on temporary local ports, applies all migrations, reruns migration 005, verifies existing records are preserved, runs both saved collections (17 requests and 48 assertions), and removes the cluster. Historical event fixtures cover source classification, lookalike hosts, missing/malformed contact fields, popup leads without email, numeric ID ordering, HTML escaping, pagination, Basic Auth and separation from JR activity. It also verifies that reading popup leads does not copy rows into the leads table. It uses the real `jr_leads_writer` role to verify inserts and authenticated reads. It never uses `.env` database connection values or writes live leads.
 
 The saved collection includes a full four-step enquiry, a legacy contact, invalid range validation, browser preflight, and authenticated round-trip reads of all submitted fields. Its default URL and credentials are synthetic local fixtures. Do not run its POST requests against production for verification.
 
 Postman setup is local only (no cloud workspace binding); no cloud resources or docs were published. Organization-wide consumer discovery and governance linting were unavailable because this CLI is signed out. The supplied sender handoff and this repository establish the compatibility scope.
 
 Verification on 9 December 2026: `npm test` passed all 35 checks; the temporary-database Postman run passed all 30 assertions across five requests. Collection lint reported no errors or warnings, and OpenAPI syntax lint passed. The live `OPTIONS /lead` preflight for `https://nyife.chat` returned 204 with the expected origin/method/header/Vary values (one saved Postman assertion passed). Production POST acceptance, database migration and deployment of these changes have not been verified; no live leads were created.
+
+Nyife activity routing verification on 9 December 2026: `npm test` passed all 35 checks; the temporary-database Postman runs passed 48/48 assertions across 17 requests. The new activity collection lint passed with no errors or warnings. Tests ran locally without publishing run events. The installed Postman CLI 1.74.0 lacks `status`, `init --json` failed with a macOS Keychain error, and the CLI is signed out, so organization-wide Context Graph/search and workspace run recording were unavailable. No production deployment or live writes were performed.

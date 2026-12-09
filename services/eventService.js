@@ -1,4 +1,5 @@
 import { pool } from '../configs/db.js';
+import { nyifeEventPredicate } from './nyifeEventSql.js';
 
 export async function insertWhatsappEvent(
   payload,
@@ -61,51 +62,30 @@ export async function findWhatsappEvents({
   page,
   limit,
 }) {
-  const offset = (page - 1) * limit;
-
-  const query = `
-    SELECT
-      id::text AS id,
-      event_info,
-      page_name,
-      text,
-      metadata,
-      event_time,
-      check_with_nyife
-    FROM events
-    WHERE event_info <> 'call_click'
-    ORDER BY event_time DESC, id DESC
-    LIMIT $1
-    OFFSET $2
-  `;
-
-  const values = [
+  return findEvents({
+    page,
     limit,
-    offset,
-  ];
-
-  const [result, countResult] = await Promise.all([
-    pool.query(query, values),
-    pool.query(`
-      SELECT COUNT(*)::text AS total
-      FROM events
-      WHERE event_info <> 'call_click'
-    `),
-  ]);
-
-  return {
-    events: result.rows,
-    total: Number.parseInt(
-      countResult.rows[0]?.total ?? '0',
-      10
-    ),
-  };
+    where: `event_info <> 'call_click' AND NOT ${nyifeEventPredicate}`,
+  });
 }
 
 export async function findCallEvents({
   page,
   limit,
 }) {
+  return findEvents({
+    page,
+    limit,
+    where: `event_info = 'call_click' AND NOT ${nyifeEventPredicate}`,
+  });
+}
+
+export async function findNyifeEvents({ page, limit }) {
+  return findEvents({ page, limit, where: nyifeEventPredicate });
+}
+
+// The predicates are internal constants; request values remain parameterized.
+async function findEvents({ page, limit, where }) {
   const offset = (page - 1) * limit;
 
   const query = `
@@ -118,8 +98,8 @@ export async function findCallEvents({
       event_time,
       check_with_nyife
     FROM events
-    WHERE event_info = 'call_click'
-    ORDER BY event_time DESC, id DESC
+    WHERE ${where}
+    ORDER BY event_time DESC, events.id DESC
     LIMIT $1
     OFFSET $2
   `;
@@ -134,7 +114,7 @@ export async function findCallEvents({
     pool.query(`
       SELECT COUNT(*)::text AS total
       FROM events
-      WHERE event_info = 'call_click'
+      WHERE ${where}
     `),
   ]);
 

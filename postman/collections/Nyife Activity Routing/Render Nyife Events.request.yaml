@@ -1,0 +1,20 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/events?format=html&limit=100'
+method: GET
+order: 10000
+queryParams:
+  format: 'html'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Nyife Events has its own active navigation and escaped metadata', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');
+        const html = pm.response.text();
+        pm.expect(html).to.include('<h1>Nyife events</h1>');
+        pm.expect(html).to.match(/href="\/nyife\/events"\s+aria-current="page"/);
+        pm.expect(html).to.include('&lt;script&gt;popup()&lt;/script&gt;');
+        pm.expect(html).not.to.include('<script>popup()</script>');
+        pm.expect(html).not.to.include('Events <small>Soon</small>');
+      });

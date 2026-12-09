@@ -1,0 +1,18 @@
+$kind: http-request
+url: '{{baseUrl}}/call?format=json&limit=100'
+method: GET
+order: 4000
+queryParams:
+  format: 'json'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const body = pm.response.json();
+      const expected = fixtures.filter(item => item.feed === 'call').map(item => item.id).reverse();
+      pm.test('JR Calls excludes Nyife calls', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.total).to.eql(expected.length);
+        pm.expect(body.events.map(item => item.id)).to.eql(expected);
+      });

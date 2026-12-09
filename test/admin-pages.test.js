@@ -75,6 +75,7 @@ test('admin routes share one Basic Auth protection space', async () => {
     '/whatsapp',
     '/call',
     '/nyife/leads',
+    '/nyife/events',
   ]) {
     const response = await fetch(`${baseUrl}${pathname}`);
 
@@ -143,7 +144,8 @@ test('GET /leads renders escaped lead data and pagination', async () => {
   assert.match(html, /href="\/whatsapp"/);
   assert.match(html, /href="\/call"/);
   assert.match(html, /href="\/nyife\/leads"/);
-  assert.match(html, /Events <small>Soon<\/small>/);
+  assert.match(html, /href="\/nyife\/events"/);
+  assert.doesNotMatch(html, /Events <small>Soon<\/small>/);
   assert.match(html, /href="\/leads\?page=1&amp;limit=20"/);
   assert.match(html, /href="\/leads\?page=2&amp;limit=20&amp;format=json"/);
   assert.deepEqual(queryValues, [[20, 20]]);

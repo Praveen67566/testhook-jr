@@ -1,0 +1,21 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/leads?format=json&page=2&limit=2'
+method: GET
+order: 9000
+queryParams:
+  format: 'json'
+  page: '2'
+  limit: '2'
+scripts:
+  - type: afterResponse
+    code: |-
+      const expected = JSON.parse(pm.collectionVariables.get('allLeadIds'));
+      const body = pm.response.json();
+      pm.test('Pagination uses the combined lead collection and matching totals', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.page).to.eql(2);
+        pm.expect(body.limit).to.eql(2);
+        pm.expect(body.total).to.eql(expected.length);
+        pm.expect(body.count).to.eql(2);
+        pm.expect(body.leads.map(item => item.id)).to.eql(expected.slice(2, 4));
+      });

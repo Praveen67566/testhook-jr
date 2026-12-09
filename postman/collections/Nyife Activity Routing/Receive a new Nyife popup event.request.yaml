@@ -1,0 +1,45 @@
+$kind: http-request
+url: '{{baseUrl}}/whatsapp'
+method: POST
+order: 6000
+auth:
+  type: noauth
+headers:
+  Content-Type: 'application/json'
+  Origin: 'https://nyife.chat'
+body:
+  type: json
+  content: |-
+    {
+      "event_info": "form_submit",
+      "page_name": "/",
+      "text": "Nyife Homepage Popup submitted",
+      "metadata": {
+        "interaction": "form_submit",
+        "form_name": "Nyife Homepage Popup",
+        "page_url": "https://nyife.chat/",
+        "cta": "Get Started",
+        "source": "Meta Ads",
+        "utm_source": "meta",
+        "utm_medium": "paid",
+        "utm_campaign": "popup-regression",
+        "fbclid": "popup-click",
+        "fields": {
+          "name": "New Popup Customer",
+          "phone": "+15550123453"
+        },
+        "request": {
+          "origin": "https://jrcompliance.com"
+        }
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Existing event POST keeps its response contract', () => {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.json()).to.have.all.keys('success', 'id', 'message');
+        pm.expect(pm.response.json().success).to.eql(true);
+        pm.expect(pm.response.json().message).to.eql('WhatsApp event received.');
+      });
+      pm.collectionVariables.set('newEventId', pm.response.json().id);

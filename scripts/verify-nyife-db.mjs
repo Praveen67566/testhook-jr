@@ -8,6 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
+import { seedNyifeEventFixtures } from './nyife-event-fixtures.mjs';
 
 // This harness creates its own cluster and never uses connection values
 // from .env. It requires initdb, pg_ctl and postman on PATH.
@@ -106,6 +107,20 @@ try {
   const count = await client.query('SELECT COUNT(*)::int AS total FROM leads');
   assert.equal(count.rows[0].total, 3, 'Only the two valid requests should insert records.');
   console.log('Verified storage and reads using the application database role.');
+
+  const fixtures = await seedNyifeEventFixtures(client);
+  const eventResult = await run('postman', [
+    'collection', 'run', 'postman/collections/Nyife Activity Routing',
+    '--env-var', `baseUrl=${baseUrl}`,
+    '--env-var', `eventFixtures=${JSON.stringify(fixtures)}`,
+    '--no-report-events', '--timeout-request', '10000',
+  ], { cwd: root, maxBuffer: 2 * 1024 * 1024 });
+  process.stdout.write(eventResult.stdout);
+  const finalCount = await client.query('SELECT COUNT(*)::int AS total FROM leads');
+  assert.equal(finalCount.rows[0].total, 3, 'Reading popup leads must not copy records into leads.');
+  const eventCount = await client.query('SELECT COUNT(*)::int AS total FROM events');
+  assert.equal(eventCount.rows[0].total, fixtures.length + 1, 'Only the saved POST should add an event.');
+  console.log('Verified historical and new Nyife activity, popup leads and JR isolation.');
 } catch (error) {
   if (error.stdout) process.stderr.write(error.stdout);
   if (error.stderr) process.stderr.write(error.stderr);

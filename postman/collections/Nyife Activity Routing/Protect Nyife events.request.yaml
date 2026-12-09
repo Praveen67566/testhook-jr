@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/events'
+method: GET
+order: 1000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Nyife events requires admin authentication', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('JR Compliance Admin');
+      });

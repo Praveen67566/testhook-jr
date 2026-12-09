@@ -1,6 +1,7 @@
 import {
   insertWhatsappEvent,
   findWhatsappEvents,
+  findNyifeEvents,
 } from '../services/eventService.js';
 
 import { whatsappEventPayloadSchema } from '../validations/eventSchema.js';
@@ -84,18 +85,40 @@ export async function createWhatsappEvent(req, res, next) {
   }
 }
 
-export async function getWhatsappEvents(
-  req,
-  res,
-  next
-) {
+export function getWhatsappEvents(req, res, next) {
+  return getEvents(req, res, next, {
+    findEvents: findWhatsappEvents,
+    pathname: '/whatsapp',
+    title: 'WhatsApp events',
+    activePage: 'jr-whatsapp',
+    eyebrow: 'JR Compliance · Click activity',
+    description: 'Inspect WhatsApp clicks and the page context captured with each event.',
+    activity: 'WhatsApp',
+    emptyDescription: 'New WhatsApp click events will appear here.',
+  });
+}
+
+export function getNyifeEvents(req, res, next) {
+  return getEvents(req, res, next, {
+    findEvents: findNyifeEvents,
+    pathname: '/nyife/events',
+    title: 'Nyife events',
+    activePage: 'nyife-events',
+    eyebrow: 'Nyife · Activity',
+    description: 'Review Nyife form submissions, WhatsApp clicks and other activity.',
+    activity: 'Nyife',
+    emptyDescription: 'New Nyife activity will appear here.',
+  });
+}
+
+async function getEvents(req, res, next, eventPage) {
   try {
     const { page, limit } = parsePagination(
       req.query
     );
 
     const { events, total } =
-      await findWhatsappEvents({
+      await eventPage.findEvents({
         page,
         limit,
       });
@@ -121,7 +144,7 @@ export async function getWhatsappEvents(
       return res.redirect(
         302,
         createAdminPageUrl(
-          '/whatsapp',
+          eventPage.pathname,
           lastPage,
           limit,
           req.query.format === 'html'
@@ -137,8 +160,9 @@ export async function getWhatsappEvents(
 
     return res.status(200).render('whatsapp', {
       ...response,
+      eventPage,
       pagination: createPagination({
-        pathname: '/whatsapp',
+        pathname: eventPage.pathname,
         page,
         limit,
         total,

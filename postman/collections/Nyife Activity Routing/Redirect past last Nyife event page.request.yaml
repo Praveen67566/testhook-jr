@@ -1,0 +1,19 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/events?format=html&page=999&limit=2'
+method: GET
+order: 12000
+queryParams:
+  format: 'html'
+  page: '999'
+  limit: '2'
+settings:
+  followRedirects: false
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const lastPage = Math.ceil((fixtures.filter(item => item.feed === 'nyife').length + 1) / 2);
+      pm.test('Out-of-range HTML requests retain the Nyife path and page size', () => {
+        pm.response.to.have.status(302);
+        pm.expect(pm.response.headers.get('Location')).to.eql('/nyife/events?page=' + lastPage + '&limit=2&format=html');
+      });

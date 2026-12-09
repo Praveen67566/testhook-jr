@@ -1,21 +1,21 @@
 <%- include('partials/header', {
-  title: 'WhatsApp events',
-  activePage: 'jr-whatsapp'
+  title: eventPage.title,
+  activePage: eventPage.activePage
 }) %>
 
 <section class="page-heading">
   <div>
-    <p class="eyebrow">JR Compliance · Click activity</p>
-    <h1>WhatsApp events</h1>
+    <p class="eyebrow<%= eventPage.activePage === 'nyife-events' ? ' eyebrow--nyife' : '' %>"><%= eventPage.eyebrow %></p>
+    <h1><%= eventPage.title %></h1>
     <p class="page-heading__description">
-      Inspect WhatsApp clicks and the page context captured with each event.
+      <%= eventPage.description %>
     </p>
   </div>
 
   <a class="secondary-button" href="<%= pagination.jsonUrl %>">View JSON</a>
 </section>
 
-<section class="summary-grid" aria-label="WhatsApp event summary">
+<section class="summary-grid" aria-label="<%= eventPage.activity %> event summary">
   <article class="summary-card">
     <span class="summary-card__label">Total events</span>
     <strong class="summary-card__value"><%= total.toLocaleString('en-IN') %></strong>
@@ -34,13 +34,13 @@
   <div class="data-panel__header">
     <div>
       <h2 id="events-table-title">Latest events</h2>
-      <p>Newest WhatsApp activity appears first.</p>
+      <p>Newest <%= eventPage.activity %> activity appears first.</p>
     </div>
   </div>
 
   <div class="table-scroll">
     <table class="data-table events-table">
-      <caption class="visually-hidden">WhatsApp events</caption>
+      <caption class="visually-hidden"><%= eventPage.title %></caption>
       <thead>
         <tr>
           <th scope="col">Received</th>
@@ -57,8 +57,8 @@
             <td colspan="6">
               <div class="empty-state">
                 <span class="empty-state__mark" aria-hidden="true">0</span>
-                <strong>No WhatsApp events found</strong>
-                <p>New WhatsApp click events will appear here.</p>
+                <strong>No <%= eventPage.title %> found</strong>
+                <p><%= eventPage.emptyDescription %></p>
               </div>
             </td>
           </tr>

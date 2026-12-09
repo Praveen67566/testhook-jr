@@ -1,0 +1,31 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/leads?format=json&limit=100'
+method: GET
+order: 8000
+queryParams:
+  format: 'json'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const body = pm.response.json();
+      const id = 'event-' + pm.collectionVariables.get('newEventId');
+      pm.test('New popup appears once as a lead alongside historical submissions', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.total).to.eql(4 + fixtures.filter(item => item.lead).length);
+        pm.expect(body.leads.filter(item => item.id === id)).to.have.lengthOf(1);
+        pm.expect(body.leads[0].id).to.eql(id);
+      });
+      pm.test('Popup contact, CTA and campaign fields are readable without an email', () => {
+        const lead = body.leads[0];
+        pm.expect(lead.name).to.eql('New Popup Customer');
+        pm.expect(lead.phone).to.eql('+15550123453');
+        pm.expect(lead.email).to.eql(null);
+        pm.expect(lead.cta).to.eql('Get Started');
+        pm.expect(lead.source).to.eql('Meta Ads');
+        pm.expect(lead.utm_source).to.eql('meta');
+        pm.expect(lead.utm_campaign).to.eql('popup-regression');
+        pm.expect(lead.fbclid).to.eql('popup-click');
+      });
+      pm.collectionVariables.set('allLeadIds', JSON.stringify(body.leads.map(item => item.id)));

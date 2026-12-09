@@ -8,7 +8,7 @@
     <p class="eyebrow eyebrow--nyife">Nyife</p>
     <h1>Nyife leads</h1>
     <p class="page-heading__description">
-      Review demo and signup requests submitted through Nyife landing pages.
+      Review demo, signup and homepage popup submissions from Nyife.
     </p>
   </div>
 
@@ -72,7 +72,11 @@
             </td>
             <td data-label="Contact">
               <strong class="primary-value"><%= lead.name %></strong>
-              <a class="contact-link" href="mailto:<%= lead.email %>"><%= lead.email %></a>
+              <% if (lead.email) { %>
+                <a class="contact-link" href="mailto:<%= lead.email %>"><%= lead.email %></a>
+              <% } else { %>
+                <span class="muted-value">Email not provided</span>
+              <% } %>
               <a class="contact-link" href="tel:<%= lead.phone %>"><%= lead.phone %></a>
             </td>
             <td data-label="Company">

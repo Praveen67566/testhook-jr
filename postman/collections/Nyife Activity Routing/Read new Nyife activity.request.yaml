@@ -1,0 +1,22 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/events?format=json&limit=100'
+method: GET
+order: 7000
+queryParams:
+  format: 'json'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const body = pm.response.json();
+      const id = pm.collectionVariables.get('newEventId');
+      pm.test('The new event appears once and totals include historical activity', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.total).to.eql(fixtures.filter(item => item.feed === 'nyife').length + 1);
+        pm.expect(body.events.filter(item => item.id === id)).to.have.lengthOf(1);
+        pm.expect(body.events[0].id).to.eql(id);
+      });
+      pm.test('Captured request origin replaces client supplied request metadata', () => {
+        pm.expect(body.events[0].metadata.request.origin).to.eql('https://nyife.chat');
+      });

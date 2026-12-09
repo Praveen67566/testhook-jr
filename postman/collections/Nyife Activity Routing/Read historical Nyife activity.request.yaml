@@ -1,0 +1,25 @@
+$kind: http-request
+url: '{{baseUrl}}/nyife/events?format=json&limit=100'
+method: GET
+order: 2000
+queryParams:
+  format: 'json'
+  limit: '100'
+scripts:
+  - type: afterResponse
+    code: |-
+      const fixtures = JSON.parse(pm.environment.get('eventFixtures'));
+      const body = pm.response.json();
+      const expected = fixtures.filter(item => item.feed === 'nyife').map(item => item.id).reverse();
+      pm.test('All historical Nyife activity appears with accurate counts and numeric ID ordering', () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.total).to.eql(expected.length);
+        pm.expect(body.count).to.eql(expected.length);
+        pm.expect(body.events.map(item => item.id)).to.eql(expected);
+      });
+      pm.test('Events preserve metadata and review state', () => {
+        const popup = body.events.find(item => item.id === fixtures[0].id);
+        pm.expect(popup.metadata).to.eql(fixtures[0].metadata);
+        pm.expect(popup.check_with_nyife).to.eql(false);
+      });

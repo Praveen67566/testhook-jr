@@ -1,5 +1,12 @@
 # Production backup and Nyife database migration
 
+Nyife activity routing adds the protected `/nyife/events` page and includes
+homepage `form_submit` events with name/phone in `/nyife/leads`. It classifies
+existing events on read and excludes Nyife activity from the JR WhatsApp and
+Calls pages. No additional SQL migration, frontend change or environment
+variable is needed beyond the existing migrations below. After deploying and
+restarting the app, check `/nyife/events`, `/nyife/leads`, `/whatsapp` and `/call`.
+
 This runbook backs up the live PostgreSQL database and applies
 `sql/004_add_nyife_leads.sql` for the Nyife lead integration.
 
