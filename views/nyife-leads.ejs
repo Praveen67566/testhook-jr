@@ -86,9 +86,12 @@
               <% } %>
             </td>
             <td data-label="Demo">
-              <strong class="secondary-value"><%= lead.demo_date || 'Not scheduled' %></strong>
+              <strong class="secondary-value"><%= lead.demo_date || 'No preference' %><% if (lead.demo_date_end && lead.demo_date_end !== lead.demo_date) { %> – <%= lead.demo_date_end %><% } %></strong>
               <% if (lead.demo_time) { %>
-                <span class="muted-value"><%= lead.demo_time %></span>
+                <span class="muted-value"><%= lead.demo_time %><% if (lead.demo_timezone) { %> (<%= lead.demo_timezone %>)<% } %></span>
+              <% } %>
+              <% if (lead.demo_date) { %>
+                <span class="muted-value">Requested demo</span>
               <% } %>
             </td>
             <td data-label="Details" class="details-cell">
@@ -96,6 +99,26 @@
                 <summary>View details</summary>
                 <div class="details-popover">
                   <dl class="detail-grid">
+                    <div class="detail-grid__wide">
+                      <dt>Website</dt>
+                      <dd><%= lead.website || '—' %></dd>
+                    </div>
+                    <div class="detail-grid__wide">
+                      <dt>WhatsApp use case</dt>
+                      <dd><%= lead.whatsapp_need || '—' %></dd>
+                    </div>
+                    <div>
+                      <dt>Monthly customers</dt>
+                      <dd><%= lead.monthly_customers || '—' %></dd>
+                    </div>
+                    <div>
+                      <dt>CTA</dt>
+                      <dd><%= lead.cta || '—' %></dd>
+                    </div>
+                    <div class="detail-grid__wide">
+                      <dt>Biggest challenge</dt>
+                      <dd class="preserve-lines"><%= lead.biggest_challenge || '—' %></dd>
+                    </div>
                     <div>
                       <dt>Page</dt>
                       <dd><%= lead.page_name || '—' %></dd>

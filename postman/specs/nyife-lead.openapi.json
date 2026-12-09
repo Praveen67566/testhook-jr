@@ -1,0 +1,301 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Nyife lead receiver",
+    "version": "1.1.0",
+    "description": "Receiver contract for POST /lead. Additive fields remain optional for existing callers. Strings are trimmed and optional blank strings become SQL NULL. A successful response means the record was stored; a demo is a request, not a confirmed booking. No deduplication or automatic retry is implemented."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:7146",
+      "description": "Local receiver; do not run saved write requests against production."
+    }
+  ],
+  "paths": {
+    "/lead": {
+      "post": {
+        "operationId": "createNyifeLead",
+        "summary": "Store a Nyife demo or signup enquiry",
+        "security": [],
+        "description": "Flat JSON body; no fields wrapper. Only name, email and phone are required for legacy compatibility. New schedule ranges require real ordered dates. Existing demo_date/demo_time string limits are retained when no end date is supplied. Unknown fields are rejected. The 16 KiB request body limit, origin allowlist and shared lead rate limit apply.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NyifeLeadInput"
+              },
+              "example": {
+                "name": "Sample Demo Contact",
+                "email": "demo@example.com",
+                "phone": "+15550123456",
+                "company": "Sample Company",
+                "plan": "Quarterly",
+                "demo_date": "2026-12-14",
+                "demo_date_end": "2026-12-15",
+                "demo_time": "10:30",
+                "demo_timezone": "Asia/Kolkata",
+                "website": "https://example.com/",
+                "whatsapp_need": "All of the above",
+                "monthly_customers": "About 5,000 customers",
+                "biggest_challenge": "We need faster follow-ups and a shared customer inbox.",
+                "page_name": "/ad/whatsapp-business-api",
+                "form_name": "Nyife - New Signup - Ads",
+                "source": "Google Ads",
+                "cta": "Start quarterly",
+                "page_parameters": {
+                  "utm_source": "google",
+                  "utm_medium": "cpc",
+                  "utm_campaign": "whatsapp-demo",
+                  "gclid": "sample-click"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lead inserted successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCreated"
+                },
+                "example": {
+                  "success": true,
+                  "id": "102",
+                  "message": "Nyife lead received."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or invalid fields. Field paths are returned for schema validation errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "error": "Invalid request data.",
+                  "fields": {
+                    "demo_date_end": "Must be on or after demo_date."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin is not in the configured allowlist."
+          },
+          "413": {
+            "description": "JSON body exceeds 16 KiB."
+          },
+          "415": {
+            "description": "Content-Type is not application/json."
+          },
+          "429": {
+            "description": "Shared lead rate limit exceeded."
+          },
+          "500": {
+            "description": "The enquiry was not accepted due to a server or storage failure."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NyifeLeadInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 40
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "plan": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(https?://.*)?$",
+            "description": "Optional absolute HTTP(S) website URL; blank strings are treated as omitted."
+          },
+          "whatsapp_need": {
+            "type": "string",
+            "enum": [
+              "",
+              "Bulk broadcasts & campaigns",
+              "Automated replies & chatbots",
+              "Team inbox & customer support",
+              "All of the above"
+            ]
+          },
+          "monthly_customers": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Free text, not a number. Blank strings are treated as omitted."
+          },
+          "biggest_challenge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 2000
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "demo_date": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Legacy text field. When demo_date_end is supplied, this must be a real YYYY-MM-DD date."
+          },
+          "demo_date_end": {
+            "type": "string",
+            "maxLength": 10,
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "description": "Optional real calendar date, YYYY-MM-DD. Requires a valid demo_date and must be on or after it. Blank strings are treated as omitted."
+          },
+          "demo_time": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Requested local time, not UTC; the current caller uses HH:mm, 10:00–17:30 in 30-minute slots. Legacy string validation is retained."
+          },
+          "demo_timezone": {
+            "type": "string",
+            "enum": [
+              "",
+              "Asia/Kolkata"
+            ]
+          },
+          "cta": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "page_name": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "form_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "page_parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "utm_source": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "utm_medium": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "utm_campaign": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "utm_term": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "utm_content": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "fbclid": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "gclid": {
+                "type": "string",
+                "maxLength": 1000
+              }
+            }
+          }
+        }
+      },
+      "LeadCreated": {
+        "type": "object",
+        "required": [
+          "success",
+          "id",
+          "message"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "success",
+          "error"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

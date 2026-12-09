@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/lead"
+method: POST
+order: 2000
+headers:
+  Content-Type: application/json
+  Origin: https://nyife.chat
+body:
+  type: json
+  content: |-
+    {
+      "name": "Legacy Contact",
+      "email": "legacy@example.test",
+      "phone": "+15550123457"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Legacy contact remains accepted', () => {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.json().success).to.eql(true);
+      });
+      pm.collectionVariables.set('legacyId', pm.response.json().id);

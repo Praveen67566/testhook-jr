@@ -1,0 +1,49 @@
+$kind: http-example
+name: Lead inserted successfully.
+request:
+  url: "{{baseUrl}}/lead"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Sample Demo Contact",
+        "email": "demo@example.com",
+        "phone": "+15550123456",
+        "company": "Sample Company",
+        "plan": "Quarterly",
+        "demo_date": "2026-12-14",
+        "demo_date_end": "2026-12-15",
+        "demo_time": "10:30",
+        "demo_timezone": "Asia/Kolkata",
+        "website": "https://example.com/",
+        "whatsapp_need": "All of the above",
+        "monthly_customers": "About 5,000 customers",
+        "biggest_challenge": "We need faster follow-ups and a shared customer inbox.",
+        "page_name": "/ad/whatsapp-business-api",
+        "form_name": "Nyife - New Signup - Ads",
+        "source": "Google Ads",
+        "cta": "Start quarterly",
+        "page_parameters": {
+          "utm_source": "google",
+          "utm_medium": "cpc",
+          "utm_campaign": "whatsapp-demo",
+          "gclid": "sample-click"
+        }
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "success": true,
+        "id": "102",
+        "message": "Nyife lead received."
+      }
+order: 1000

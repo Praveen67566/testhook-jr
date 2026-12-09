@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/lead"
+method: POST
+order: 3000
+headers:
+  Content-Type: application/json
+  Origin: https://nyife.chat
+body:
+  type: json
+  content: |-
+    {
+      "name": "Invalid Range",
+      "email": "range@example.test",
+      "phone": "+15550123458",
+      "demo_date": "2026-12-15",
+      "demo_date_end": "2026-12-14"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid range is rejected with a field error', () => {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.json().success).to.eql(false);
+        pm.expect(pm.response.json().fields.demo_date_end).to.eql('Must be on or after demo_date.');
+      });
+      pm.test('Validation errors allow the frontend origin', () => {
+        pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('https://nyife.chat');
+      });

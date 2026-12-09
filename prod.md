@@ -3,6 +3,9 @@
 This runbook backs up the live PostgreSQL database and applies
 `sql/004_add_nyife_leads.sql` for the Nyife lead integration.
 
+For the additional four-step demo fields, follow the migration 005 section
+at the end of this file after completing the backup procedure below.
+
 The migration is additive. It adds the `nyife` lead type and nullable columns;
 it does not delete or rewrite existing JR Compliance leads or events.
 
@@ -400,3 +403,69 @@ before any production replacement.
 - [ ] JR Compliance admin pages still work
 - [ ] Nyife leads page works
 - [ ] Nyife frontend origin is allowed by CORS
+
+## Four-step WhatsApp demo fields: migration 005
+
+Apply `sql/005_add_nyife_demo_fields.sql` before restarting with the new
+application code. Migration 004 must already be installed. First follow
+the preflight and verified backup procedures in sections 1–2 above and
+record the current lead/event counts.
+
+Migration 005 adds seven nullable columns: `website`, `whatsapp_need`,
+`monthly_customers`, `biggest_challenge`, `demo_date_end`, `demo_timezone`,
+and `cta`. It does not rewrite existing data. Tracking parameters already
+use the existing UTM and click-ID columns.
+
+With the shell variables from this runbook set, apply it as the database
+administrator:
+
+```bash
+cd "$JR_APP_DIR"
+
+psql \
+  --no-psqlrc \
+  --host="$JR_DB_HOST" \
+  --port="$JR_DB_PORT" \
+  --username="$JR_DB_MIGRATION_USER" \
+  --dbname="$JR_DB_NAME" \
+  --password \
+  --set=ON_ERROR_STOP=1 \
+  --file=sql/005_add_nyife_demo_fields.sql
+```
+
+Verify all seven columns and compare the original row counts before
+restarting the application:
+
+```bash
+psql \
+  --no-psqlrc \
+  --host="$JR_DB_HOST" \
+  --port="$JR_DB_PORT" \
+  --username="$JR_DB_MIGRATION_USER" \
+  --dbname="$JR_DB_NAME" \
+  --password \
+  --set=ON_ERROR_STOP=1 \
+  --command="SELECT column_name, data_type, character_maximum_length FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'leads' AND column_name IN ('website', 'whatsapp_need', 'monthly_customers', 'biggest_challenge', 'demo_date_end', 'demo_timezone', 'cta') ORDER BY column_name;"
+```
+
+Retain existing production origins in `LEADS_ALLOWED_ORIGINS` and ensure
+`https://nyife.chat` is included. For development, add
+`http://localhost:3000` to the development environment's allowlist.
+The application already handles JSON preflights and includes CORS headers
+on allowed POST responses, including validation/storage errors.
+
+Use section 6 to restart and verify `/health`, `/nyife/leads` and the
+existing admin pages. Old leads show empty questionnaire values; new leads
+show the requested date range, local time/timezone, website, questionnaire
+and CTA. These preferences do not confirm a calendar booking.
+
+The new fields are optional for legacy callers. Website, use-case,
+questionnaire length, timezone and date-range validation apply when the
+new values are supplied. Unknown fields remain rejected. The response
+remains `201` with `success: true` only after storage succeeds.
+
+Local verification is available through `npm test` and
+`npm run test:nyife:db`. The latter uses a temporary PostgreSQL cluster and
+saved Postman checks; it does not submit production enquiries.
+To roll back the application, deploy the previous code and retain the
+nullable columns and collected data.

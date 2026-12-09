@@ -1,0 +1,7 @@
+$kind: collection
+name: Nyife Lead Receiver
+description: Local regression checks for the real receiver. POST fixtures create records; use a disposable database. The OpenAPI spec owns the POST contract; preserve these assertions when regenerating.
+variables:
+  baseUrl: 'http://127.0.0.1:7146'
+  adminUsername: 'test-admin'
+  adminPassword: 'test-admin-password'

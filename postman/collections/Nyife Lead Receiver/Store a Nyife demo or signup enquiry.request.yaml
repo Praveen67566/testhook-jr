@@ -1,0 +1,52 @@
+$kind: http-request
+description: Flat JSON body; no fields wrapper. Only name, email and phone are required for legacy compatibility. New schedule ranges require real ordered dates. Existing demo_date/demo_time string limits are retained when no end date is supplied. Unknown fields are rejected. The 16 KiB request body limit, origin allowlist and shared lead rate limit apply.
+url: "{{baseUrl}}/lead"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+  Origin: https://nyife.chat
+body:
+  type: json
+  content: |-
+    {
+      "name": "Sample Demo Contact",
+      "email": "demo@example.com",
+      "phone": "+15550123456",
+      "company": "Sample Company",
+      "plan": "Quarterly",
+      "demo_date": "2026-12-14",
+      "demo_date_end": "2026-12-15",
+      "demo_time": "10:30",
+      "demo_timezone": "Asia/Kolkata",
+      "website": "https://example.com/",
+      "whatsapp_need": "All of the above",
+      "monthly_customers": "About 5,000 customers",
+      "biggest_challenge": "We need faster follow-ups and a shared customer inbox.",
+      "page_name": "/ad/whatsapp-business-api",
+      "form_name": "Nyife - New Signup - Ads",
+      "source": "Google Ads",
+      "cta": "Start quarterly",
+      "page_parameters": {
+        "utm_source": "google",
+        "utm_medium": "cpc",
+        "utm_campaign": "whatsapp-demo",
+        "gclid": "sample-click"
+      }
+    }
+settings: {}
+examples: ./.resources/Store a Nyife demo or signup enquiry.resources/examples
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Lead is accepted after storage', () => {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.json().success).to.eql(true);
+        pm.expect(pm.response.json().id).to.be.a('string');
+      });
+      pm.test('Success response allows the frontend origin', () => {
+        pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('https://nyife.chat');
+      });
+      pm.collectionVariables.set('leadId', pm.response.json().id);
+      pm.collectionVariables.set('expectedLead', pm.request.body.raw);

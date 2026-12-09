@@ -1,0 +1,39 @@
+$kind: http-request
+url: "{{baseUrl}}/nyife/leads?format=json&limit=100"
+method: GET
+order: 5000
+queryParams:
+  format: json
+  limit: '100'
+auth:
+  type: basic
+  credentials:
+    username: '{{adminUsername}}'
+    password: '{{adminPassword}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Authenticated inbox returns enquiries', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().success).to.eql(true);
+      });
+      const leads = pm.response.json().leads;
+      const lead = leads.find(item => item.id === pm.collectionVariables.get('leadId'));
+      const expected = JSON.parse(pm.collectionVariables.get('expectedLead'));
+      pm.test('Accepted enquiry is readable', () => pm.expect(lead).to.be.an('object'));
+      for (const [field, value] of Object.entries(expected)) {
+        if (field === 'page_parameters') {
+          for (const [trackingField, trackingValue] of Object.entries(value)) {
+            pm.test('Stored tracking ' + trackingField, () => pm.expect(lead[trackingField]).to.eql(trackingValue));
+          }
+        } else {
+          pm.test('Stored ' + field, () => pm.expect(lead[field]).to.eql(value));
+        }
+      }
+      const legacy = leads.find(item => item.id === pm.collectionVariables.get('legacyId'));
+      pm.test('Legacy enquiry is readable with null new fields', () => {
+        pm.expect(legacy).to.be.an('object');
+        for (const field of ['website', 'whatsapp_need', 'monthly_customers', 'biggest_challenge', 'demo_date_end', 'demo_timezone', 'cta']) {
+          pm.expect(legacy[field], field).to.eql(null);
+        }
+      });

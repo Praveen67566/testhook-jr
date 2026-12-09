@@ -85,7 +85,14 @@ export async function insertNyifeLead(payload) {
       utm_term,
       utm_content,
       fbclid,
-      gclid
+      gclid,
+      website,
+      whatsapp_need,
+      monthly_customers,
+      biggest_challenge,
+      demo_date_end,
+      demo_timezone,
+      cta
     )
     VALUES (
       'nyife',
@@ -105,7 +112,14 @@ export async function insertNyifeLead(payload) {
       $14,
       $15,
       $16,
-      $17
+      $17,
+      $18,
+      $19,
+      $20,
+      $21,
+      $22,
+      $23,
+      $24
     )
     RETURNING id::text AS id
   `;
@@ -128,6 +142,13 @@ export async function insertNyifeLead(payload) {
     pageParameters.utm_content ?? null,
     pageParameters.fbclid ?? null,
     pageParameters.gclid ?? null,
+    payload.website ?? null,
+    payload.whatsapp_need ?? null,
+    payload.monthly_customers ?? null,
+    payload.biggest_challenge ?? null,
+    payload.demo_date_end ?? null,
+    payload.demo_timezone ?? null,
+    payload.cta ?? null,
   ];
 
   const result = await pool.query(query, values);
@@ -215,6 +236,13 @@ export async function findNyifeLeads({
           utm_content,
           fbclid,
           gclid,
+          website,
+          whatsapp_need,
+          monthly_customers,
+          biggest_challenge,
+          demo_date_end,
+          demo_timezone,
+          cta,
           created_at
         FROM leads
         WHERE lead_type = 'nyife'

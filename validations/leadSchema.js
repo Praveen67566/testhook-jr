@@ -94,9 +94,38 @@ export const nyifeLeadPayloadSchema = z.strictObject({
 
   plan: optionalString(200),
 
+  website: optionalString(2048).pipe(
+    z.url({ protocol: /^https?$/ }).optional()
+  ),
+
+  whatsapp_need: optionalString(100).pipe(
+    z.enum([
+      'Bulk broadcasts & campaigns',
+      'Automated replies & chatbots',
+      'Team inbox & customer support',
+      'All of the above',
+    ]).optional()
+  ),
+
+  monthly_customers: optionalString(120),
+
+  biggest_challenge: optionalString(2000).pipe(
+    z.string().min(10, 'Must be at least 10 characters.').optional()
+  ),
+
   demo_date: optionalString(50),
 
+  demo_date_end: optionalString(10).pipe(
+    z.iso.date().optional()
+  ),
+
   demo_time: optionalString(50),
+
+  demo_timezone: optionalString(50).pipe(
+    z.literal('Asia/Kolkata').optional()
+  ),
+
+  cta: optionalString(500),
 
   page_name: optionalString(500),
 
@@ -105,4 +134,27 @@ export const nyifeLeadPayloadSchema = z.strictObject({
   source: optionalString(2048),
 
   page_parameters: nyifePageParametersSchema,
+}).superRefine((payload, context) => {
+  // Only the new range format requires a calendar-valid start date;
+  // legacy submissions without an end date retain their existing contract.
+  if (!payload.demo_date_end) {
+    return;
+  }
+
+  if (!z.iso.date().safeParse(payload.demo_date).success) {
+    context.addIssue({
+      code: 'custom',
+      path: ['demo_date'],
+      message: 'A valid demo_date (YYYY-MM-DD) is required for a date range.',
+    });
+    return;
+  }
+
+  if (payload.demo_date_end < payload.demo_date) {
+    context.addIssue({
+      code: 'custom',
+      path: ['demo_date_end'],
+      message: 'Must be on or after demo_date.',
+    });
+  }
 });

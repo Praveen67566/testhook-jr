@@ -1,0 +1,4 @@
+workflows:
+  syncSpecToCollection:
+    - spec: ../postman/specs/nyife-lead.openapi.json
+      collection: ../postman/collections/Nyife Lead Receiver

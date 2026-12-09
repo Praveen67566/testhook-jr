@@ -16,6 +16,7 @@
   "main": "app.js",
   "scripts": {
     "test": "node --test",
+    "test:nyife:db": "node scripts/verify-nyife-db.mjs",
     "start": "node server.js"
   },
   "keywords": [],

@@ -13,7 +13,7 @@ Object.assign(process.env, {
   LEADS_DB_NAME: 'admin_pages_test',
   LEADS_DB_USER: 'admin_pages_test',
   LEADS_DB_PASSWORD: 'test-password-long-enough',
-  LEADS_ALLOWED_ORIGINS: 'https://example.test',
+  LEADS_ALLOWED_ORIGINS: 'https://example.test,https://nyife.chat,http://localhost:3000',
   LEADS_RATE_LIMIT_MAX: '100',
   LEADS_RATE_LIMIT_WINDOW_MS: '60000',
   TRUST_PROXY_HOPS: '0',
@@ -159,7 +159,14 @@ test('GET /nyife/leads renders a separate Nyife lead inbox', async () => {
       company: '<script>unsafe()</script>',
       plan: 'Growth',
       demo_date: '2026-09-30',
+      demo_date_end: '2026-10-02',
       demo_time: '11:30',
+      demo_timezone: 'Asia/Kolkata',
+      website: 'https://example.test/',
+      whatsapp_need: 'All of the above',
+      monthly_customers: 'About 5,000 customers',
+      biggest_challenge: '<script>challenge()</script>',
+      cta: '<script>cta()</script>',
       page_name: '/ad/whatsapp-business-api',
       form_name: 'Nyife - New Signup - Ads',
       source: 'Google Ads',
@@ -198,12 +205,26 @@ test('GET /nyife/leads renders a separate Nyife lead inbox', async () => {
   assert.match(html, /Nyife leads/);
   assert.match(html, /Growth/);
   assert.match(html, /test-gclid/);
+  assert.match(html, /2026-09-30 – 2026-10-02/);
+  assert.match(html, /11:30 \(Asia\/Kolkata\)/);
+  assert.match(html, /Requested demo/);
+  assert.match(html, /https:\/\/example.test\//);
+  assert.match(html, /All of the above/);
+  assert.match(html, /About 5,000 customers/);
+  assert.match(html, /&lt;script&gt;challenge\(\)&lt;\/script&gt;/);
+  assert.match(html, /&lt;script&gt;cta\(\)&lt;\/script&gt;/);
   assert.match(html, /&lt;script&gt;unsafe\(\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>unsafe\(\)<\/script>/);
   assert.match(
     html,
     /href="\/nyife\/leads"\s+aria-current="page"/
   );
+
+  const jsonResponse = await authenticatedRequest(
+    '/nyife/leads?format=json',
+    'application/json'
+  );
+  assert.deepEqual((await jsonResponse.json()).leads, JSON.parse(JSON.stringify(nyifeLeads)));
 });
 
 test('GET /whatsapp renders metadata safely and an empty state', async () => {
@@ -586,6 +607,13 @@ test('POST /lead stores the complete Nyife lead independently', async () => {
       plan: 'Growth',
       demo_date: '2026-09-30',
       demo_time: '11:30',
+      website: ' https://example.test/ ',
+      whatsapp_need: 'All of the above',
+      monthly_customers: ' About 5,000 customers ',
+      biggest_challenge: ' We need faster follow-ups and a shared customer inbox. ',
+      demo_date_end: '2026-10-02',
+      demo_timezone: 'Asia/Kolkata',
+      cta: ' Start quarterly ',
       page_name: '/ad/whatsapp-business-api',
       form_name: 'Nyife - New Signup - Ads',
       source: 'Google Ads',
@@ -626,6 +654,13 @@ test('POST /lead stores the complete Nyife lead independently', async () => {
     'hero-form',
     'test-fbclid',
     'test-gclid',
+    'https://example.test/',
+    'All of the above',
+    'About 5,000 customers',
+    'We need faster follow-ups and a shared customer inbox.',
+    '2026-10-02',
+    'Asia/Kolkata',
+    'Start quarterly',
   ]);
 });
 
@@ -658,4 +693,110 @@ test('POST /lead validates Nyife lead data before querying the database', async 
   assert.ok(payload.fields.email);
   assert.ok(payload.fields.phone);
   assert.ok(payload.fields.page_parameters);
+});
+
+test('POST /lead keeps legacy and empty optional fields compatible', async () => {
+  let insertedValues;
+  pool.query = async (query, values) => {
+    insertedValues = values;
+    return { rows: [{ id: '302' }] };
+  };
+
+  for (const optionalFields of [
+    {},
+    {
+      website: '',
+      whatsapp_need: ' ',
+      monthly_customers: '',
+      biggest_challenge: '',
+      demo_date_end: '',
+      demo_timezone: '',
+      cta: '',
+      page_parameters: {},
+    },
+  ]) {
+    const response = await fetch(`${baseUrl}/lead`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Legacy User',
+        email: 'legacy@example.test',
+        phone: '+91 98888 77777',
+        ...optionalFields,
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).success, true);
+    assert.deepEqual(insertedValues.slice(3), Array(21).fill(null));
+  }
+});
+
+test('POST /lead returns field errors and CORS headers for an invalid date range', async () => {
+  pool.query = async () => {
+    throw new Error('Invalid submissions must not reach the database.');
+  };
+  const response = await fetch(`${baseUrl}/lead`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://nyife.chat',
+    },
+    body: JSON.stringify({
+      name: 'Demo User',
+      email: 'demo@example.test',
+      phone: '+15550123456',
+      demo_date: '2026-12-15',
+      demo_date_end: '2026-12-14',
+    }),
+  });
+  assert.equal(response.status, 400);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://nyife.chat');
+  assert.equal((await response.json()).fields.demo_date_end, 'Must be on or after demo_date.');
+});
+
+test('OPTIONS /lead allows configured frontend origins and rejects others', async () => {
+  for (const origin of ['https://nyife.chat', 'http://localhost:3000']) {
+    const response = await fetch(`${baseUrl}/lead`, {
+      method: 'OPTIONS',
+      headers: {
+        origin,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'Content-Type',
+      },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    assert.equal(response.headers.get('access-control-allow-methods'), 'POST,OPTIONS');
+    assert.equal(response.headers.get('access-control-allow-headers'), 'Content-Type');
+    assert.match(response.headers.get('vary'), /Origin/);
+  }
+
+  const response = await fetch(`${baseUrl}/lead`, {
+    method: 'OPTIONS',
+    headers: { origin: 'https://unlisted.example.test' },
+  });
+  assert.equal(response.status, 403);
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+});
+
+test('POST /lead does not acknowledge a failed database insert', async (context) => {
+  context.mock.method(console, 'error', () => {});
+  pool.query = async () => {
+    throw new Error('Database unavailable.');
+  };
+  const response = await fetch(`${baseUrl}/lead`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://nyife.chat',
+    },
+    body: JSON.stringify({
+      name: 'Demo User',
+      email: 'demo@example.test',
+      phone: '+15550123456',
+    }),
+  });
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://nyife.chat');
+  assert.equal((await response.json()).success, false);
 });
